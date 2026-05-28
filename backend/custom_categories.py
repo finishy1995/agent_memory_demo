@@ -143,7 +143,7 @@ def extract_memory_metadata_for_turn(
                 {"role": "user", "content": user_content},
             ],
             temperature=0.15,
-            max_tokens=800,
+            max_tokens=2000,
             timeout=30.0,
         )
         raw = (resp.choices[0].message.content or "").strip()

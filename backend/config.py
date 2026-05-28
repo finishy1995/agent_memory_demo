@@ -8,6 +8,7 @@
 
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 try:
     from dotenv import load_dotenv
@@ -29,13 +30,29 @@ CHAT_HISTORY_MAX_MESSAGES = int(os.getenv("CHAT_HISTORY_MAX_MESSAGES", "40"))
 CHAT_HISTORY_MAX_MSG_CHARS = int(os.getenv("CHAT_HISTORY_MAX_MSG_CHARS", "4096"))
 
 # --- LLM（OpenAI 兼容 API）---
-LLM_BASE_URL = os.getenv("LLM_BASE_URL", "")
+def _normalize_openai_base_url(raw_url: str) -> str:
+    """
+    规范化 OpenAI 兼容网关地址：
+    - 去掉尾部 `/`
+    - 若仅提供域名（无 path），自动补齐 `/v1`
+    """
+    u = (raw_url or "").strip()
+    if not u:
+        return ""
+    u = u.rstrip("/")
+    parsed = urlparse(u)
+    if parsed.scheme and parsed.netloc and (parsed.path in ("", "/")):
+        return f"{parsed.scheme}://{parsed.netloc}/v1"
+    return u
+
+
+LLM_BASE_URL = _normalize_openai_base_url(os.getenv("LLM_BASE_URL", ""))
 LLM_MODEL = os.getenv("LLM_MODEL", "deepseek-chat")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 
 # --- 嵌入（OpenAI 兼容 API + Voyage 4 Shared Embedding Space）---
 EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY", "")
-EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL", "")
+EMBEDDING_BASE_URL = _normalize_openai_base_url(os.getenv("EMBEDDING_BASE_URL", ""))
 EMBED_MODEL_WRITE = os.getenv("EMBED_MODEL_WRITE", "voyage-4-large")
 EMBED_MODEL_QUERY = os.getenv("EMBED_MODEL_QUERY", "voyage-4-lite")
 

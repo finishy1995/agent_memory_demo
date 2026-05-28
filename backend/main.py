@@ -362,8 +362,8 @@ def _classify_memory_type(user_message: str) -> str:
                 {"role": "user", "content": content},
             ],
             temperature=0.1,
-            max_tokens=200,
-            timeout=15.0,
+            max_tokens=2000,
+            timeout=30.0,
         )
         out = (resp.choices[0].message.content or "").strip().lower()
         return "short_term" if "short" in out else "long_term" if "long" in out else "zero_term"
@@ -531,14 +531,17 @@ def memory_get_by_session(
     backend = _norm_backend(backend)
     memory = _get_memory(backend)
     try:
-        kwargs = {"run_id": session_id.strip(), "limit": limit}
+        kwargs = {"limit": limit}
+        filters: Dict[str, Any] = {"run_id": session_id.strip()}
         if user_id and str(user_id).strip():
-            kwargs["user_id"] = str(user_id).strip()
+            filters["user_id"] = str(user_id).strip()
         if agent_id and str(agent_id).strip():
-            kwargs["agent_id"] = str(agent_id).strip()
+            filters["agent_id"] = str(agent_id).strip()
         cat_f, need_cat_pf = _category_filters_for_backend(backend, memory_category)
         if cat_f:
-            kwargs["filters"] = cat_f
+            filters.update(cat_f)
+        if filters:
+            kwargs["filters"] = filters
         result = memory.get_all(**kwargs)
     except Exception as e:
         logger.warning("memory.get_all(by-session) 失败: %s", e)
@@ -574,12 +577,15 @@ def memory_get_by_user(
     backend = _norm_backend(backend)
     memory = _get_memory(backend)
     try:
-        kwargs = {"user_id": (user_id or "user-1").strip(), "limit": limit}
+        kwargs = {"limit": limit}
+        filters: Dict[str, Any] = {"user_id": (user_id or "user-1").strip()}
         if agent_id and str(agent_id).strip():
-            kwargs["agent_id"] = str(agent_id).strip()
+            filters["agent_id"] = str(agent_id).strip()
         cat_f, need_cat_pf = _category_filters_for_backend(backend, memory_category)
         if cat_f:
-            kwargs["filters"] = cat_f
+            filters.update(cat_f)
+        if filters:
+            kwargs["filters"] = filters
         result = memory.get_all(**kwargs)
     except Exception as e:
         logger.warning("memory.get_all 失败: %s", e)
@@ -736,16 +742,19 @@ def memory_delete_all(
     memory = _get_memory(backend)
     try:
         kwargs: Dict[str, Any] = {"limit": 500}
+        filters: Dict[str, Any] = {}
         if session_id and str(session_id).strip():
-            kwargs["run_id"] = str(session_id).strip()
+            filters["run_id"] = str(session_id).strip()
             if user_id and str(user_id).strip():
-                kwargs["user_id"] = str(user_id).strip()
+                filters["user_id"] = str(user_id).strip()
             if agent_id and str(agent_id).strip():
-                kwargs["agent_id"] = str(agent_id).strip()
+                filters["agent_id"] = str(agent_id).strip()
         else:
-            kwargs["user_id"] = (user_id or "user-1").strip()
+            filters["user_id"] = (user_id or "user-1").strip()
             if agent_id and str(agent_id).strip():
-                kwargs["agent_id"] = str(agent_id).strip()
+                filters["agent_id"] = str(agent_id).strip()
+        if filters:
+            kwargs["filters"] = filters
         result = memory.get_all(**kwargs)
         results_list = result.get("results", result) if isinstance(result, dict) else result
         ids: List[str] = []
